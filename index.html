@@ -1030,15 +1030,32 @@ body.vlock{overflow:hidden}
       { t: '↩ Corrigir resposta', c: 'back', f: () => { S.i = steps().length; V.mode = 'flow'; back(); } },
       { t: 'Começar de novo', c: 'wide', f: () => { V.log.innerHTML = ''; V.imgs = []; V.entry = ''; menu(); } }]))));
   }
-  const KEYS = [['comprar', /compr|quero um|carro|moto|onix|mobi|gol|corolla|cg|titan|fan|factor/], ['vender', /vend/], ['trocar', /troc/], ['buscar', /busc|procur|encontr|achar/],
-    ['ipad', /ipad|tablet/], ['mac', /mac|notebook|laptop|computador/], ['fones', /fone|airpod|jbl|caixa de som|headset|[aá]udio/], ['celulares', /iphone|celular|apple|smartphone|android|samsung|xiaomi|eletr/], ['foto', /foto|imagem|print/], ['outros', /perfum|acess|rel[oó]gio|capinha/], ['catalogo', /site|cat[aá]logo|empresa|loja|card[aá]pio/]];
+  /* descobre o que o cliente quer pelo texto: primeiro o assunto (site, veículo ou produto), depois a ação */
+  const R = {
+    site: /\b(quero|preciso|fazer|fazem|faz|criar|montar|um|meu)\s+(de\s+)?(um\s+)?(site|catalogo|cardapio)/,
+    veh: /\b(carros?|motos?(?!\s?[ge]\s?\d)|motocicletas?|veiculos?|automove(l|is)|suv|sedan?|hatch|picape|caminhonete|onix|mobi|gol|corolla|cg|titan|fan|factor|civic|hb20|strada|hilux|palio|uno|celta|argo|kwid|sandero|renegade|compass|creta|biz|bros|xre|honda|yamaha|fiat|volkswagen|chevrolet|toyota|hyundai)\b/,
+    vender: /\bvend(er|o|endo)\b|\bcompram\b|\bcompra (o |a )?(meu|minha)\b/, trocar: /\btroc/, buscar: /\b(busc|procur|encontr|ach(ar|o|a)\b)/, comprar: /\bcompr/,
+    prod: [['ipad', /\bipad|\btablet/], ['mac', /\bmac(book)?s?\b|\bimac|notebook|laptop|computador/], ['fones', /\bfones?\b|airpod|\bjbl\b|caixa de som|caixinha de som|headset|\baudio\b/], ['outros', /perfum|acessorio|relogio|\bwatch\b|smartwatch|capinha|pelicula|carregador/], ['celulares', /iphone|celular|\bapple\b|smartphone|android|samsung|xiaomi|motorola|\bmoto\s?[ge]\s?\d|eletronico/]],
+    foto: /\bfotos?\b|imagem|\bprint\b/, empresa: /\bsite\b|catalogo|cardapio|\bempresa\b|minha loja|meu negocio/
+  };
+  function intent(t) {
+    const s = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (R.site.test(s)) return 'catalogo';
+    if (!R.veh.test(s)) {
+      const p = R.prod.find(([, re]) => re.test(s)); if (p) return p[0];
+      if (R.foto.test(s)) return 'foto';
+    }
+    const a = ['vender', 'trocar', 'buscar', 'comprar'].find(k => R[k].test(s)); if (a) return a;
+    if (R.veh.test(s)) return 'comprar';
+    return R.empresa.test(s) ? 'catalogo' : '';
+  }
   V.f.addEventListener('submit', e => {
     e.preventDefault(); const t = V.inp.value.trim(); if (!t) return;
     if (V.mode === 'nome') { V.nome = t.replace(/\s+/g, ' ').slice(0, 60); try { localStorage.setItem('pv-nome', V.nome); } catch (err) {} vu(t); V.inp.value = ''; vb('Prazer, ' + first() + '! 😊', menu); return; }
     if (V.mode === 'flow') return answer(t);
-    vu(t); V.inp.value = ''; const low = t.toLowerCase(); const hit = KEYS.find(([, re]) => re.test(low));
-    if (hit && hit[0] === 'foto') vb('Manda sim! 📷 Toca no ícone de imagem aqui embaixo e escolhe a foto do produto.');
-    else if (hit) pick(OPTS.find(o => o.k === hit[0]));
+    vu(t); V.inp.value = ''; const hit = intent(t);
+    if (hit === 'foto') vb('Manda sim! 📷 Toca no ícone de imagem aqui embaixo e escolhe a foto do produto.');
+    else if (hit) pick(OPTS.find(o => o.k === hit));
     else vb('Hmm, essa eu não sei responder aqui. 😅 Toca numa das opções ou fala direto com a gente no WhatsApp.', () => vq(OPTS.map(o => ({ t: o.t, f: () => { vu(o.t); pick(o); } })).concat([{ t: 'Falar no WhatsApp ↗', c: 'go', href: waLink('Olá! Vim pelo site da PV Vendas.') }])));
   });
   $('#vicOpen').addEventListener('click', () => openVic());
