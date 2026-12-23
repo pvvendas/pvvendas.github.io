@@ -175,6 +175,12 @@ section{position:relative}
 .bar{flex:1;height:1px;background:var(--line);position:relative;max-width:420px}
 .bar i{position:absolute;left:0;top:0;height:1px;width:100%;background:var(--acc);transform-origin:left;transform:scaleX(var(--p,0))}
 
+/* Animações desligadas no aparelho: a vitrine vira uma lista que rola para o lado */
+.calm .cars{height:auto}
+.calm .cars .pin{position:relative}
+.calm .track{overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 max(20px,5vw);scrollbar-width:thin;scrollbar-color:var(--acc) transparent;will-change:auto}
+.calm .veh{scroll-snap-align:start}
+
 /* 4. Busca */
 .search{display:grid;gap:40px;overflow:hidden}
 .search .giant{font-family:var(--serif);font-style:italic;font-weight:300;font-size:clamp(70px,22vw,300px);line-height:.85;letter-spacing:-.04em;color:var(--acc);margin:0;white-space:nowrap}
@@ -632,6 +638,7 @@ body.vlock{overflow:hidden}
 {
   const P = window.PV, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.documentElement.classList.toggle('calm', reduce);
   let SITE = P.merge(P.DEFAULT, window.PV_DATA || {});
   const slugFromHash = () => { const h = location.hash.slice(1); return h.startsWith('s-') ? h.slice(2) : 'pv-vendas'; };
   const waLink = (msg, num) => 'https://wa.me/' + (num || SITE.contacts.whatsapp) + '?text=' + encodeURIComponent(msg);
@@ -846,6 +853,13 @@ body.vlock{overflow:hidden}
   /* ---------- motor de rolagem (parallax, zoom, tom, vitrine) ---------- */
   let vh = innerHeight, carTotal = 3, lastY = 0, ticking = false;
   function measure() { vh = innerHeight; tick(); }
+  function showCount(p) {
+    $('#carBar').style.setProperty('--p', p.toFixed(3));
+    const idx = Math.min(carTotal, Math.floor(p * carTotal * .999) + 1);
+    $('#carCount').textContent = String(idx).padStart(2, '0') + ' / ' + String(carTotal).padStart(2, '0');
+  }
+  function calmTrack() { const tr = $('#track'), max = tr.scrollWidth - tr.clientWidth; showCount(max > 0 ? Math.min(Math.max(tr.scrollLeft / max, 0), 1) : 0); }
+  if (reduce) $('#track').addEventListener('scroll', calmTrack, { passive: true });
   function tick() {
     ticking = false;
     const y = scrollY;
@@ -856,7 +870,7 @@ body.vlock{overflow:hidden}
     $$('#rail a').forEach(a => a.classList.toggle('on', a.dataset.go === activeId));
     // nav
     const nav = $('#nav'); nav.classList.toggle('solid', y > 40); nav.classList.toggle('hide', y > lastY + 4 && y > vh * .8 && !sheet.classList.contains('open')); if (y < lastY - 4) nav.classList.remove('hide'); lastY = y;
-    if (reduce) return;
+    if (reduce) { calmTrack(); return; }
     // hero: carro afasta e sobe
     const hp = Math.min(y / vh, 1.2);
     $('#heroCar').style.transform = `translate(-50%,calc(-50% + ${hp * -18}vh)) scale(${1.08 - hp * .22})`;
@@ -873,9 +887,7 @@ body.vlock{overflow:hidden}
       const r = cs.getBoundingClientRect(), total = cs.offsetHeight - vh, p = Math.min(Math.max(-r.top / total, 0), 1);
       const tr = $('#track'), max = tr.scrollWidth - innerWidth;
       tr.style.transform = `translate3d(${(-p * Math.max(max, 0)).toFixed(1)}px,0,0)`;
-      $('#carBar').style.setProperty('--p', p.toFixed(3));
-      const idx = Math.min(carTotal, Math.floor(p * carTotal * .999) + 1);
-      $('#carCount').textContent = String(idx).padStart(2, '0') + ' / ' + String(carTotal).padStart(2, '0');
+      showCount(p);
       $$('.veh .shot:not(.light) img').forEach(el => { const rr = el.getBoundingClientRect(); const c = (rr.left + rr.width / 2 - innerWidth / 2) / innerWidth; el.style.setProperty('--z', (1.02 + Math.min(Math.abs(c), 1) * .12).toFixed(3)); });
       $$('.veh .ill').forEach(el => { const rr = el.getBoundingClientRect(); const c = (rr.left + rr.width / 2 - innerWidth / 2) / innerWidth; el.style.setProperty('--z', (1.12 - Math.max(0, .12 - Math.abs(c) * .2)).toFixed(3)); el.style.transform = `translateX(${(c * -40).toFixed(1)}px) scale(var(--z))`; });
     }
@@ -909,7 +921,9 @@ body.vlock{overflow:hidden}
     { k: 'ipad', t: 'iPad e tablets', cat: 'iPad e tablets', title: 'iPad e tablets', py: true },
     { k: 'mac', t: 'Mac e notebooks', cat: 'Mac e notebooks', title: 'Mac e notebooks', py: true },
     { k: 'fones', t: 'Fones e áudio', cat: 'Fones e áudio', title: 'Fones e áudio', py: true },
-    { k: 'outros', t: 'Perfumes e acessórios', cat: 'Perfumes', title: 'Perfumes e acessórios', py: true },
+    { k: 'perfumes', t: 'Perfumes', cat: 'Perfumes', title: 'Perfumes', py: true },
+    { k: 'acessorios', t: 'Relógios e acessórios', cat: 'Acessórios', title: 'Relógios e acessórios', py: true },
+    { k: 'encomenda', t: 'Outro produto', cat: 'Outros', title: 'Sob encomenda', py: true },
     { k: 'catalogo', t: 'Site para minha empresa', go: () => mark('#empresas .btn.wa', 'empresas', 'Toque aqui pra pedir o seu'), title: 'Site para empresa',
       steps: [{ k: 'Interesse', q: 'Você deseja fazer um catálogo pra sua empresa? 😊', o: ['Sim, quero um catálogo', 'Quero um site completo', 'Quero entender melhor'] },
         { k: 'Empresa', q: 'Que legal! Como é o nome da sua empresa?' },
@@ -921,7 +935,7 @@ body.vlock{overflow:hidden}
   ];
   OPTS.filter(o => o.py).forEach(o => {
     o.go = () => { const i = CATS.indexOf(o.cat); if (i >= 0) showCat(i, true); mark('#plist li a', 'paraguai', 'Toque em "Consultar" no que você quer'); };
-    o.steps = [{ k: 'Produto', q: 'Qual produto você quer? Modelo, cor e capacidade, se souber.\n📷 Tem foto? Toca no ícone de imagem aqui embaixo e me manda, que o atendente do Paraguai vai atrás dele pra você!', o: () => prodsOf(o.cat).slice(0, 6) },
+    o.steps = [{ k: 'Produto', q: 'Qual produto você quer? Modelo, cor e capacidade, se souber.\n📷 Tem foto? Toca no ícone de imagem aqui embaixo e me manda, que o atendente do Paraguai vai atrás dele pra você!', o: () => o.k === 'encomenda' ? [] : prodsOf(o.cat).slice(0, 6) },
       { k: 'Detalhes', q: 'Tem preferência de cor, capacidade ou versão?', o: ['Sem preferência'] },
       { k: 'Pra quem', q: 'É pra você ou pra dar de presente? 🎁', o: ['Pra mim', 'Presente', 'Pra revender'] },
       { k: 'Quantidade', q: 'Quantas unidades?\n🔥 Levando 2 ou mais, o preço fica ainda melhor!', o: ['1', '2', '3 ou mais'] }, { k: 'Prazo', q: 'Pra quando você precisa?', o: ['O quanto antes', 'Até 15 dias', 'Sem pressa'] }];
@@ -970,7 +984,7 @@ body.vlock{overflow:hidden}
     if (E.v === 'catalogo') return vb('Que alegria ver você por aqui! 🤩 A gente cria sites e catálogos com a cara da sua empresa.', () => start(by('catalogo')));
     if (E.v === 'troca') { V.mode = 'menu'; return vb('Vamos cuidar do seu veículo! 🚗 Você quer vender ou trocar?', () => vq([{ t: 'Quero vender', f: () => direct(by('vender')) }, { t: 'Quero trocar', f: () => direct(by('trocar')) }, { t: 'Quero comprar', c: 'wide', f: () => direct(by('comprar')) }])); }
     if (E.v === 'comprar' && E.item) return vb('Ótima escolha! 😍 O ' + E.item + ' é muito procurado. Vou te fazer umas perguntinhas rápidas pra o Paulo te atender certinho.', () => start(by('comprar'), { Tipo: E.kind || 'Carro', Modelo: E.item }));
-    if (E.v === 'produto' && E.item) { const o = OPTS.find(x => x.py && x.cat === E.cat) || by('celulares'); return vb('Boa escolha! ' + E.item + ' é sucesso. 😍 Me conta só mais uns detalhes pro atendente do Paraguai separar pra você.', () => start(o, { Produto: E.item })); }
+    if (E.v === 'produto' && E.item) { const o = OPTS.find(x => x.py && x.cat === E.cat) || by('encomenda'); if (o.k === 'encomenda') return vb('A gente vai atrás pra você! 😊 Me conta o que você procura.', () => start(o)); return vb('Boa escolha! ' + E.item + ' é sucesso. 😍 Me conta só mais uns detalhes pro atendente do Paraguai separar pra você.', () => start(o, { Produto: E.item })); }
     return menuDirect();
   }
   function menuDirect() {
@@ -1035,7 +1049,7 @@ body.vlock{overflow:hidden}
     site: /\b(quero|preciso|fazer|fazem|faz|criar|montar|um|meu)\s+(de\s+)?(um\s+)?(site|catalogo|cardapio)/,
     veh: /\b(carros?|motos?(?!\s?[ge]\s?\d)|motocicletas?|veiculos?|automove(l|is)|suv|sedan?|hatch|picape|caminhonete|onix|mobi|gol|corolla|cg|titan|fan|factor|civic|hb20|strada|hilux|palio|uno|celta|argo|kwid|sandero|renegade|compass|creta|biz|bros|xre|honda|yamaha|fiat|volkswagen|chevrolet|toyota|hyundai)\b/,
     vender: /\bvend(er|o|endo)\b|\bcompram\b|\bcompra (o |a )?(meu|minha)\b/, trocar: /\btroc/, buscar: /\b(busc|procur|encontr|ach(ar|o|a)\b)/, comprar: /\bcompr/,
-    prod: [['ipad', /\bipad|\btablet/], ['mac', /\bmac(book)?s?\b|\bimac|notebook|laptop|computador/], ['fones', /\bfones?\b|airpod|\bjbl\b|caixa de som|caixinha de som|headset|\baudio\b/], ['outros', /perfum|acessorio|relogio|\bwatch\b|smartwatch|capinha|pelicula|carregador/], ['celulares', /iphone|celular|\bapple\b|smartphone|android|samsung|xiaomi|motorola|\bmoto\s?[ge]\s?\d|eletronico/]],
+    prod: [['ipad', /\bipad|\btablet/], ['mac', /\bmac(book)?s?\b|\bimac|notebook|laptop|computador/], ['fones', /\bfones?\b|airpod|\bjbl\b|caixa de som|caixinha de som|headset|\baudio\b/], ['perfumes', /perfum/], ['acessorios', /acessorio|relogio|\bwatch\b|smartwatch|capinha|pelicula|carregador/], ['celulares', /iphone|celular|\bapple\b|smartphone|android|samsung|xiaomi|motorola|\bmoto\s?[ge]\s?\d|eletronico|\b(quero|comprar) (um )?telefone/], ['encomenda', /\bencomenda/]],
     foto: /\bfotos?\b|imagem|\bprint\b/, empresa: /\bsite\b|catalogo|cardapio|\bempresa\b|minha loja|meu negocio/
   };
   function intent(t) {
@@ -1045,6 +1059,7 @@ body.vlock{overflow:hidden}
       const p = R.prod.find(([, re]) => re.test(s)); if (p) return p[0];
       if (R.foto.test(s)) return 'foto';
     }
+    if (/\btem\b.*\b(vender|a venda)\b/.test(s)) return 'comprar';
     const a = ['vender', 'trocar', 'buscar', 'comprar'].find(k => R[k].test(s)); if (a) return a;
     if (R.veh.test(s)) return 'comprar';
     return R.empresa.test(s) ? 'catalogo' : '';
