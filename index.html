@@ -384,6 +384,8 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;paddin
 @keyframes vpop{from{transform:scale(.96);opacity:0}}
 .vm.b{align-self:flex-start;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-bottom-left-radius:6px}
 .vm.u{align-self:flex-end;background:var(--accent);color:var(--accent-ink);font-weight:600;border-bottom-right-radius:6px}
+.vs-priv{align-self:center;max-width:94%;margin:0;text-align:center;font-size:13px;line-height:1.45;color:#a9b2a3}
+.vs-priv button{display:block;margin:0 auto;min-height:44px;padding:0 14px;border:0;background:transparent;color:#f3f1e8;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .vm.typing{color:#a9b2a3;letter-spacing:.2em}
 .vs-q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 14px 10px}
 .vs-q:empty{display:none}
@@ -939,7 +941,7 @@ body.vlock{overflow:hidden}
   try { V.nome = localStorage.getItem('pv-nome') || ''; } catch (e) {}
   const first = () => V.nome.split(' ')[0];
   const vb = (t, cb) => { const d = document.createElement('div'); d.className = 'vm b typing'; d.textContent = '•••'; V.log.appendChild(d); V.log.scrollTop = 1e6;
-    setTimeout(() => { d.className = 'vm b'; d.textContent = t; V.log.scrollTop = 1e6; cb && cb(); }, reduce ? 0 : 520); };
+    setTimeout(() => { d.className = 'vm b'; d.textContent = t; V.log.scrollTop = 1e6; if (cb && d.isConnected) cb(); }, reduce ? 0 : 520); };
   const vu = t => { const d = document.createElement('div'); d.className = 'vm u'; d.textContent = t; V.log.appendChild(d); V.log.scrollTop = 1e6; };
   const vq = (items) => { V.q.innerHTML = ''; items.forEach(it => { const el = document.createElement(it.href ? 'a' : 'button'); if (!it.href) el.type = 'button'; el.textContent = it.t; if (it.c) el.className = it.c; if (it.href) { el.href = it.href; el.target = '_blank'; el.rel = 'noopener'; } if (it.f) el.addEventListener('click', it.f); V.q.appendChild(el); }); V.log.scrollTop = 1e6; };
   const prodsOf = c => PRODUCTS.filter(p => p.cat === c).map(p => p.name);
@@ -1009,10 +1011,17 @@ body.vlock{overflow:hidden}
       setTimeout(() => { el.classList.remove('vic-here'); flag.remove(); }, 6000);
     }, reduce ? 50 : 900);
   }
-  function openVic(entry) {
+  /* aviso de privacidade: se a Vic passar a guardar ou mandar mais alguma coisa, mude este texto */
+  function privNote(apagado) {
+    const p = document.createElement('p'); p.className = 'vs-priv';
+    p.textContent = '🔒 ' + (apagado ? 'Pronto, apaguei seu nome deste aparelho. ' : V.nome ? 'Seu nome está salvo só neste aparelho. ' : 'Guardo seu nome só neste aparelho, pra te reconhecer na volta. ') + 'Nome e respostas só vão pra nossa equipe quando você enviar pelo WhatsApp.';
+    if (V.nome) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Apagar meu nome'; b.addEventListener('click', () => { try { localStorage.removeItem('pv-nome'); } catch (e) {} V.nome = ''; V.inp.value = ''; openVic(V.entry, true); }); p.appendChild(b); }
+    V.log.appendChild(p);
+  }
+  function openVic(entry, apagado) {
     V.entry = entry && entry.v ? entry : (typeof entry === 'string' && entry ? { v: entry } : null);
     V.bg.hidden = false; document.body.classList.add('vlock'); $('#vicOpen').classList.add('hide');
-    V.log.innerHTML = ''; V.q.innerHTML = ''; V.st = null; V.imgs = [];
+    V.log.innerHTML = ''; V.q.innerHTML = ''; V.st = null; V.imgs = []; privNote(apagado);
     if (!V.nome) vb('Oi! Que bom ter você aqui. 😊 Eu sou a Vic, assistente da PV Vendas. Como posso te chamar?', () => { V.inp.placeholder = 'Seu nome'; V.inp.focus({ preventScroll: true }); V.mode = 'nome'; });
     else vb('Oi, ' + first() + '! Que bom te ver de novo. 😊', menu);
   }
