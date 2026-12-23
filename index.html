@@ -69,6 +69,7 @@ a{color:inherit;text-decoration:none}
 img,svg{display:block;max-width:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:4px;border-radius:6px}
+[tabindex="-1"]:focus{outline:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Abertura (loader) */
@@ -81,6 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px max(18px,env(safe-area-inset-left,0px));transition:background-color .5s,color .9s,transform .5s var(--ease)}
 .nav.solid{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .nav.hide{transform:translateY(-100%)}
+.nav.hide:has(:focus-visible){transform:none}
 .logo{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.02em}
 .logo img{width:36px;height:36px;border-radius:50%}
 .links{display:none;gap:30px;font-size:14px;letter-spacing:.04em}
@@ -227,7 +229,7 @@ section{position:relative}
 .f select{appearance:none;cursor:pointer}
 .f select option{color:#111}
 .f label{position:absolute;left:0;top:30px;font-size:16px;color:var(--soft);pointer-events:none;transition:all .35s var(--ease)}
-.f input:focus,.f textarea:focus,.f select:focus{border-color:var(--acc)}
+.f input:focus,.f textarea:focus,.f select:focus{border-color:var(--acc);box-shadow:0 1px 0 var(--acc)}
 .f input:focus+label,.f input:not(:placeholder-shown)+label,.f textarea:focus+label,.f textarea:not(:placeholder-shown)+label,.f select+label{top:0;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
 .form .send{grid-column:1/-1;justify-self:start;margin-top:8px}
 .ok{grid-column:1/-1;margin:12px 0 0;font-size:14px;color:var(--acc);min-height:1.4em}
@@ -599,6 +601,7 @@ body.vlock{overflow:hidden}
       <div class="f full"><textarea id="fObs" placeholder=" " rows="2"></textarea><label for="fObs">Observações (cor, câmbio, km, troca)</label></div>
       <div class="f full"><input id="fNome" placeholder=" " autocomplete="given-name"><label for="fNome">Seu nome</label></div>
       <a class="btn solid send" id="sendLink" href="#" target="_blank" rel="noopener">Enviar pelo WhatsApp <span class="ar">↗</span></a>
+      <button type="submit" hidden>Enviar</button><!-- faz a tecla Enter enviar -->
       <p class="ok" id="searchOk" role="status"></p>
     </form>
   </section>
@@ -665,10 +668,10 @@ body.vlock{overflow:hidden}
 
 <button class="vicbtn" id="vicOpen" type="button" aria-label="Falar com a Vic, assistente virtual"><span class="tip">Posso ajudar? 😊</span><img src="vic.jpg" alt="" width="58" height="58"><span class="dot" aria-hidden="true"></span></button>
 <div class="vs-bg" id="vicBg" hidden>
-  <div class="vs" role="dialog" aria-modal="true" aria-labelledby="vicT">
+  <div class="vs" id="vicBox" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="vicT">
     <div class="vs-top"><img src="vic.jpg" alt="" width="44" height="44"><div><b id="vicT">Vic · PV Vendas</b><span>Assistente virtual · online</span></div><button type="button" id="vicX" aria-label="Fechar">×</button></div>
     <div class="vs-log" id="vLog" aria-live="polite"></div>
-    <div class="vs-q" id="vQ"></div>
+    <div class="vs-q" id="vQ" role="group"></div>
     <form class="vs-f" id="vF"><label class="vs-cam" for="vImg" title="Mandar foto do produto" aria-label="Mandar foto do produto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></label><input type="file" id="vImg" accept="image/*" multiple class="sr"><label for="vIn" class="sr">Sua resposta</label><input id="vIn" autocomplete="off" placeholder="Escreva aqui" enterkeyhint="send"><button type="submit" aria-label="Enviar">→</button></form>
   </div>
 </div>
@@ -852,6 +855,13 @@ body.vlock{overflow:hidden}
     syncSend(); $('#searchOk').textContent = 'Abrimos o WhatsApp com o seu pedido.';
   });
 
+  /* ---------- teclado ---------- */
+  let KB = false; // a pessoa está usando o teclado agora?
+  addEventListener('keydown', () => { KB = true; }, true); addEventListener('pointerdown', () => { KB = false; }, true);
+  /* com uma janela aberta, o resto da página fica fora do alcance do Tab */
+  function onlyThis(el, on) { [...document.body.children].forEach(c => { if (c !== el && c.tagName !== 'SCRIPT') c.inert = on; }); }
+  function land(el) { if (!KB || !el) return; if (!el.matches('a,button,input')) el.tabIndex = -1; el.focus({ preventScroll: true }); }
+
   /* ---------- navegação ---------- */
   /* páginas: início, veículos, eletrônicos */
   const VIEWS = ['inicio', 'veiculos', 'eletronicos'];
@@ -866,14 +876,14 @@ body.vlock{overflow:hidden}
     buildRail(); observeReveals(); measure();
   }
   function ensureView(id) { const el = document.getElementById(id); if (!el) return null; const sv = el.dataset.view || 'all'; if (sv !== 'all' && sv !== VIEW) setView(sv, true); return el; }
-  function go(id) { closeSheet(); const el = ensureView(id); if (!el) return; requestAnimationFrame(() => el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' })); }
+  function go(id) { closeSheet(); const el = ensureView(id); if (!el) return; requestAnimationFrame(() => el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' })); land(el); }
   function bindGo() {
     $$('[data-go]').forEach(a => { if (a._b) return; a._b = 1; a.addEventListener('click', e => { e.preventDefault(); go(a.dataset.go); }); });
-    $$('[data-view]').forEach(a => { if (a._v || a.tagName === 'SECTION') return; a._v = 1; a.addEventListener('click', e => { e.preventDefault(); closeSheet(); setView(a.dataset.view); }); });
+    $$('[data-view]').forEach(a => { if (a._v || a.tagName === 'SECTION') return; a._v = 1; a.addEventListener('click', e => { e.preventDefault(); closeSheet(); setView(a.dataset.view); land(SECS()[0]); }); });
   }
   const sheet = $('#sheet'), burger = $('#burger');
-  function openSheet() { sheet.classList.add('open'); burger.setAttribute('aria-expanded', 'true'); document.body.style.overflow = 'hidden'; setTimeout(() => $('#closeSheet').focus(), 300); }
-  function closeSheet() { if (!sheet.classList.contains('open')) return; sheet.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); document.body.style.overflow = ''; burger.focus({ preventScroll: true }); }
+  function openSheet() { sheet.classList.add('open'); burger.setAttribute('aria-expanded', 'true'); document.body.style.overflow = 'hidden'; onlyThis(sheet, true); setTimeout(() => { if (sheet.classList.contains('open')) $('#closeSheet').focus(); }, 300); }
+  function closeSheet() { if (!sheet.classList.contains('open')) return; sheet.classList.remove('open'); burger.setAttribute('aria-expanded', 'false'); document.body.style.overflow = ''; onlyThis(sheet, false); burger.focus({ preventScroll: true }); }
   burger.addEventListener('click', openSheet); $('#closeSheet').addEventListener('click', closeSheet);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
@@ -900,6 +910,13 @@ body.vlock{overflow:hidden}
   }
   function calmTrack() { const tr = $('#track'), max = tr.scrollWidth - tr.clientWidth; showCount(max > 0 ? Math.min(Math.max(tr.scrollLeft / max, 0), 1) : 0); }
   if (reduce) $('#track').addEventListener('scroll', calmTrack, { passive: true });
+  $('#track').addEventListener('focusin', e => {
+    if (reduce) return;
+    const fix = () => { $('#veiculos .pin').scrollLeft = 0; $('#track').scrollLeft = 0; }; fix(); requestAnimationFrame(fix);
+    const car = e.target.closest('.veh'); if (!KB || !car) return;
+    const cs = $('#veiculos'), tr = $('#track'), max = tr.scrollWidth - innerWidth, x = car.getBoundingClientRect().left - tr.getBoundingClientRect().left - (innerWidth - car.offsetWidth) / 2;
+    scrollTo({ top: cs.getBoundingClientRect().top + scrollY + Math.min(Math.max(x / Math.max(max, 1), 0), 1) * (cs.offsetHeight - innerHeight), behavior: 'instant' });
+  });
   function tick() {
     ticking = false;
     const y = scrollY;
@@ -937,13 +954,17 @@ body.vlock{overflow:hidden}
 
 
   /* ---------- Vic: pergunta o que o cliente quer e leva até lá, ou anota e manda pro WhatsApp ---------- */
-  const V = { bg: $('#vicBg'), log: $('#vLog'), q: $('#vQ'), f: $('#vF'), inp: $('#vIn'), st: null, nome: '' };
+  const V = { bg: $('#vicBg'), box: $('#vicBox'), from: null, log: $('#vLog'), q: $('#vQ'), f: $('#vF'), inp: $('#vIn'), st: null, nome: '' };
   try { V.nome = localStorage.getItem('pv-nome') || ''; } catch (e) {}
   const first = () => V.nome.split(' ')[0];
   const vb = (t, cb) => { const d = document.createElement('div'); d.className = 'vm b typing'; d.textContent = '•••'; V.log.appendChild(d); V.log.scrollTop = 1e6;
     setTimeout(() => { d.className = 'vm b'; d.textContent = t; V.log.scrollTop = 1e6; if (cb && d.isConnected) cb(); }, reduce ? 0 : 520); };
   const vu = t => { const d = document.createElement('div'); d.className = 'vm u'; d.textContent = t; V.log.appendChild(d); V.log.scrollTop = 1e6; };
-  const vq = (items) => { V.q.innerHTML = ''; items.forEach(it => { const el = document.createElement(it.href ? 'a' : 'button'); if (!it.href) el.type = 'button'; el.textContent = it.t; if (it.c) el.className = it.c; if (it.href) { el.href = it.href; el.target = '_blank'; el.rel = 'noopener'; } if (it.f) el.addEventListener('click', it.f); V.q.appendChild(el); }); V.log.scrollTop = 1e6; };
+  const vq = (items) => { V.q.innerHTML = ''; items.forEach(it => { const el = document.createElement(it.href ? 'a' : 'button'); if (!it.href) el.type = 'button'; el.textContent = it.t; if (it.c) el.className = it.c; if (it.href) { el.href = it.href; el.target = '_blank'; el.rel = 'noopener'; } if (it.f) el.addEventListener('click', it.f); V.q.appendChild(el); }); V.log.scrollTop = 1e6;
+    V.q.setAttribute('aria-label', ([...V.log.querySelectorAll('.vm.b')].pop() || {}).textContent || 'Opções');
+    /* quem usa teclado segue direto para a próxima resposta */
+    const at = document.activeElement; if (V.bg.hidden || (V.box.contains(at) && at !== V.box)) return;
+    const b = KB && V.q.querySelector('button,a'); (b || V.box).focus({ preventScroll: true }); };
   const prodsOf = c => PRODUCTS.filter(p => p.cat === c).map(p => p.name);
   const vehs = kind => ((SITE.vehicles || []).filter(v => v.model && (!kind || (kind === 'Moto' ? v.kind === 'moto' : v.kind !== 'moto')))).map(v => v.model);
   const HORA = ['Manhã', 'Tarde', 'Noite', 'Qualquer horário'];
@@ -1004,7 +1025,7 @@ body.vlock{overflow:hidden}
       $$('.vic-here').forEach(e => e.classList.remove('vic-here')); $$('.vic-flag').forEach(e => e.remove());
       const el = $(sel); if (!el) return;
       if (secId !== 'veiculos') el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-      el.classList.add('vic-here');
+      el.classList.add('vic-here'); land(el.matches('a,button') ? el : null);
       const flag = document.createElement('span'); flag.className = 'vic-flag'; flag.textContent = '👇 ' + label;
       const place = () => { const r = el.getBoundingClientRect(), fw = flag.offsetWidth || 220; let cx = r.left + Math.min(r.width, 300) / 2; cx = Math.max(fw / 2 + 10, Math.min(innerWidth - fw / 2 - 10, cx)); flag.style.left = (cx + scrollX) + 'px'; flag.style.top = (r.top + scrollY) + 'px'; };
       document.body.appendChild(flag); flag.style.position = 'absolute'; place(); setTimeout(place, 700);
@@ -1020,7 +1041,8 @@ body.vlock{overflow:hidden}
   }
   function openVic(entry, apagado) {
     V.entry = entry && entry.v ? entry : (typeof entry === 'string' && entry ? { v: entry } : null);
-    V.bg.hidden = false; document.body.classList.add('vlock'); $('#vicOpen').classList.add('hide');
+    if (V.bg.hidden) V.from = document.activeElement;
+    V.bg.hidden = false; onlyThis(V.bg, true); V.box.focus({ preventScroll: true }); document.body.classList.add('vlock'); $('#vicOpen').classList.add('hide');
     V.log.innerHTML = ''; V.q.innerHTML = ''; V.st = null; V.imgs = []; privNote(apagado);
     if (!V.nome) vb('Oi! Que bom ter você aqui. 😊 Eu sou a Vic, assistente da PV Vendas. Como posso te chamar?', () => { V.inp.placeholder = 'Seu nome'; V.inp.focus({ preventScroll: true }); V.mode = 'nome'; });
     else vb('Oi, ' + first() + '! Que bom te ver de novo. 😊', menu);
@@ -1039,7 +1061,12 @@ body.vlock{overflow:hidden}
     const list = py ? OPTS.filter(o => o.py) : OPTS;
     vb(py ? 'Quais produtos do Paraguai você quer? Toca numa opção e eu anoto tudo pro atendente de lá.\n📷 Se tiver foto do produto, manda no ícone de imagem aqui embaixo!' : 'O que você deseja? Toca numa opção que eu anoto tudo e mando pra pessoa certa.', () => vq(list.map(o => ({ t: o.t, f: () => direct(o) })).concat(py ? [{ t: '📷 Mandar foto do produto', c: 'wide', f: () => $('#vImg').click() }] : []).concat([{ t: 'Prefiro falar direto no WhatsApp ↗', c: 'back', href: waLink('Olá! Vim pelo site da PV Vendas.', py ? SITE.contacts.whatsappPy : SITE.contacts.whatsapp) }])));
   }
-  function closeVic() { V.bg.hidden = true; document.body.classList.remove('vlock'); $('#vicOpen').classList.remove('hide'); }
+  function closeVic() {
+    if (V.bg.hidden) return;
+    V.bg.hidden = true; onlyThis(V.bg, false); document.body.classList.remove('vlock'); $('#vicOpen').classList.remove('hide');
+    /* o foco volta para o botão que abriu a conversa */
+    const b = V.from; (b && b !== document.body && b.isConnected && b.getClientRects().length ? b : $('#vicOpen')).focus({ preventScroll: true });
+  }
   function menu() {
     if (V.entry) return route();
     V.mode = 'menu'; V.st = null; V.inp.placeholder = 'Ou escreva o que procura';
@@ -1124,6 +1151,7 @@ body.vlock{overflow:hidden}
   document.addEventListener('click', e => { const a = e.target.closest('[data-vic]'); if (!a) return; e.preventDefault(); if (sheet.classList.contains('open') && typeof closeSheet === 'function') closeSheet(); openVic({ v: a.dataset.vic, item: a.dataset.item || '', cat: a.dataset.cat || '', kind: a.dataset.kind || '' }); });
   $('#vicX').addEventListener('click', closeVic);
   V.bg.addEventListener('click', e => { if (e.target === V.bg) closeVic(); });
+  V.bg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }); // segurar o Enter não pula perguntas
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !V.bg.hidden) closeVic(); });
   setTimeout(() => $('#vicOpen').classList.add('notip'), 9000);
 
