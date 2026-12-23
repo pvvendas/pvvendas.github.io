@@ -384,7 +384,10 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;paddin
 @keyframes here{50%{outline-offset:11px;outline-color:transparent}}
 .vic-flag{position:absolute;z-index:5;max-width:calc(100vw - 20px);white-space:normal;text-align:center;transform:translate(-50%,-120%);background:var(--accent);color:var(--accent-ink);font:700 13px var(--sans);padding:7px 12px;border-radius:999px;box-shadow:0 10px 24px rgba(0,0,0,.35);pointer-events:none;animation:vpop .3s var(--ease)}
 body.vlock{overflow:hidden}
-@media (min-width:760px){.vicbtn{bottom:24px;right:24px}}
+/* o balão fica acima da foto da Vic, para não cobrir o botão "Explorar" */
+.vicbtn .tip{position:absolute;right:0;bottom:calc(100% + 6px);padding:7px 12px;font-size:13px;line-height:1.5}
+@media (max-width:339px){.vicbtn .tip{display:none}}
+@media (min-width:760px){.vicbtn{bottom:24px;right:24px}.vicbtn .tip{bottom:calc(100% + 16px);font-size:14px}.hero .row{padding-right:max(0px,calc(100px - 5vw))}}
 @media (prefers-reduced-motion:reduce){.vs,.vm,.vic-here{animation:none}}
 @media (min-width:760px){
   .links{display:flex}.nav .navcta{display:inline-flex;min-height:44px;padding:0 18px 0 20px;font-size:14px}.burger{display:none}
